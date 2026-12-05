@@ -1,0 +1,24 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Research</title>
+<style>body{margin:0;font:16px/1.5 -apple-system,system-ui,Segoe UI,Roboto,sans-serif;background:#f6f7f9;color:#16202a;display:grid;place-items:center;min-height:100vh}
+.b{background:#fff;padding:28px 24px;border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.08);width:min(360px,90vw)}h1{font-size:22px;margin:0 0 6px}p{margin:0 0 14px;color:#5d6b78;font-size:14px}
+input{width:100%;box-sizing:border-box;font-size:16px;padding:12px;border:1px solid #cfd6de;border-radius:10px}button{margin-top:12px;width:100%;font-size:16px;font-weight:700;padding:12px;border:0;border-radius:10px;background:#0b6bcb;color:#fff}
+#m{margin-top:10px;font-size:14px;color:#c0392b;min-height:20px}@media(prefers-color-scheme:dark){body{background:#0f1720;color:#e6edf3}.b{background:#16212c}input{background:#0f1720;color:#e6edf3;border-color:#253341}}</style></head>
+<body><form class="b" id="f"><h1>Research</h1><p>Enter the password to open. It stays only on this device.</p>
+<input type="password" id="pw" autocomplete="current-password" placeholder="Password" required><label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px;color:#5d6b78"><input type="checkbox" id="rm" checked style="width:auto"> Remember on this device</label><button id="go">Open</button><div id="m"></div></form>
+<script>{
+const $=s=>document.querySelector(s),b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function open(pass){
+  $("#go").disabled=true;$("#m").style.color="#5d6b78";$("#m").textContent="Unlocking…";
+  try{
+    const e=await (await fetch("app.enc.json?t="+Date.now(),{cache:"no-store"})).json();
+    const km=await crypto.subtle.importKey("raw",new TextEncoder().encode(pass),"PBKDF2",false,["deriveKey"]);
+    const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt:b64(e.salt),iterations:e.it,hash:"SHA-256"},km,{name:"AES-GCM",length:256},false,["decrypt"]);
+    let pt;try{pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(e.iv)},key,b64(e.ct))}catch(x){throw new Error("Wrong password.")}
+    const html=await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+    try{localStorage.setItem("livePass",JSON.stringify(pass));if($("#rm").checked)localStorage.setItem("appPass",pass);else localStorage.removeItem("appPass")}catch(x){}
+    document.open();document.write(html);document.close();
+  }catch(x){try{localStorage.removeItem("appPass")}catch(y){}$("#m").style.color="#c0392b";$("#m").textContent=x.message||"Could not open.";$("#go").disabled=false}
+}
+$("#f").onsubmit=ev=>{ev.preventDefault();open($("#pw").value)};
+let s=null;try{s=localStorage.getItem("appPass")}catch(x){}if(s)open(s);
+}</script></body></html>
